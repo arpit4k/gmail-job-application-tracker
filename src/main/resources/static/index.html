@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Job Tracker</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+    <!-- Header -->
+    <header class="header">
+        <div class="header-left">
+            <span class="logo">&#128203; Job Tracker</span>
+            <nav class="nav">
+                <button class="nav-btn active" data-view="table" onclick="switchView('table')">Table</button>
+                <button class="nav-btn" data-view="kanban" onclick="switchView('kanban')">Kanban</button>
+                <button class="nav-btn" data-view="stats" onclick="switchView('stats')">Stats</button>
+            </nav>
+        </div>
+        <div class="header-right">
+            <button class="btn btn-primary" onclick="openAddModal()">+ Add Application</button>
+            <button class="btn btn-secondary" id="gmailBtn" onclick="connectGmail()">&#9993; Connect Gmail</button>
+            <span id="gmailStatus" class="gmail-status"></span>
+        </div>
+    </header>
+
+    <!-- Summary Bar -->
+    <div class="summary-bar">
+        <div class="summary-item">
+            <span class="summary-value" id="totalCount">0</span>
+            <span class="summary-label">Total Applied</span>
+        </div>
+        <div class="summary-divider"></div>
+        <div class="summary-item">
+            <span class="summary-value" id="activeCount">0</span>
+            <span class="summary-label">Active</span>
+        </div>
+        <div class="summary-divider"></div>
+        <div class="summary-item">
+            <span class="summary-value" id="offersCount">0</span>
+            <span class="summary-label">Offers</span>
+        </div>
+        <div class="summary-divider"></div>
+        <div class="summary-item">
+            <span class="summary-value" id="responseRate">0%</span>
+            <span class="summary-label">Response Rate</span>
+        </div>
+        <div class="summary-divider"></div>
+        <div class="summary-item">
+            <span class="summary-value followup-count" id="followUpCount">0</span>
+            <span class="summary-label">Need Follow-up</span>
+        </div>
+    </div>
+
+    <!-- Main Content -->
+    <main class="main">
+
+        <!-- TABLE VIEW -->
+        <div id="tableView" class="view">
+            <div class="toolbar">
+                <input type="text" id="searchInput" class="search-input" placeholder="&#128269; Search company or role..." oninput="applyFilter()">
+                <select id="statusFilter" class="status-filter" onchange="applyFilter()">
+                    <option value="">All Statuses</option>
+                    <option value="APPLIED">Applied</option>
+                    <option value="PHONE_SCREEN">Phone Screen</option>
+                    <option value="TECHNICAL">Technical</option>
+                    <option value="ONSITE">On-site</option>
+                    <option value="OFFER">Offer</option>
+                    <option value="REJECTED">Rejected</option>
+                    <option value="GHOSTED">Ghosted</option>
+                </select>
+                <span id="tableCount" class="table-count"></span>
+            </div>
+            <div id="bulkBar" class="bulk-bar hidden">
+                <span id="bulkCount" class="bulk-count"></span>
+                <button class="btn btn-danger" onclick="bulkDeleteSelected()">Delete Selected</button>
+                <button class="btn btn-ghost" onclick="clearSelection()">Clear selection</button>
+            </div>
+            <div class="table-wrapper">
+                <table class="app-table">
+                    <thead>
+                        <tr>
+                            <th class="cb-col"><input type="checkbox" id="selectAll" onchange="toggleSelectAll(this)"></th>
+                            <th onclick="sortBy('company')" data-sort="company">Company <span class="sort-arrow"></span></th>
+                            <th onclick="sortBy('role')" data-sort="role">Role <span class="sort-arrow"></span></th>
+                            <th onclick="sortBy('appliedDate')" data-sort="appliedDate">Applied <span class="sort-arrow">&#8595;</span></th>
+                            <th onclick="sortBy('resumeVersion')" data-sort="resumeVersion">Resume <span class="sort-arrow"></span></th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tableBody"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- KANBAN VIEW -->
+        <div id="kanbanView" class="view hidden">
+            <div class="kanban-board" id="kanbanBoard"></div>
+        </div>
+
+        <!-- STATS VIEW -->
+        <div id="statsView" class="view hidden">
+            <div class="stats-cards">
+                <div class="stat-card">
+                    <div class="stat-value" id="statTotal">0</div>
+                    <div class="stat-label">Total Applications</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="statActive">0</div>
+                    <div class="stat-label">In Progress</div>
+                </div>
+                <div class="stat-card stat-card-green">
+                    <div class="stat-value" id="statOffers">0</div>
+                    <div class="stat-label">Offers Received</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="statRate">0%</div>
+                    <div class="stat-label">Response Rate</div>
+                </div>
+            </div>
+
+            <div class="charts-grid">
+                <div class="chart-card chart-wide">
+                    <h3>Applications per Week</h3>
+                    <canvas id="weeklyChart" height="80"></canvas>
+                </div>
+                <div class="chart-card">
+                    <h3>Application Funnel</h3>
+                    <canvas id="funnelChart" height="180"></canvas>
+                </div>
+            </div>
+
+            <div class="stats-bottom">
+                <div class="resume-card">
+                    <h3>Resume Effectiveness</h3>
+                    <table class="resume-table">
+                        <thead>
+                            <tr>
+                                <th>Resume Version</th>
+                                <th>Sent</th>
+                                <th>Responses</th>
+                                <th>Rate</th>
+                            </tr>
+                        </thead>
+                        <tbody id="resumeTableBody"></tbody>
+                    </table>
+                </div>
+                <div class="followup-card">
+                    <h3>&#9888; Needs Follow-up <span class="followup-hint">(Applied 14+ days ago)</span></h3>
+                    <div id="followUpList"></div>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Add/Edit Modal -->
+    <div id="modal" class="modal-backdrop hidden">
+        <div class="modal">
+            <div class="modal-header">
+                <h2 id="modalTitle">Add Application</h2>
+                <button class="modal-close" onclick="closeModal()">&#10005;</button>
+            </div>
+            <form id="appForm" onsubmit="saveApplication(event)">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="company">Company *</label>
+                        <input type="text" id="company" required placeholder="e.g. Google" autocomplete="off">
+                    </div>
+                    <div class="form-group">
+                        <label for="role">Role *</label>
+                        <input type="text" id="role" required placeholder="e.g. Software Engineer" autocomplete="off">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="appliedDate">Applied Date</label>
+                        <input type="date" id="appliedDate">
+                    </div>
+                    <div class="form-group">
+                        <label for="resumeVersion">Resume Version</label>
+                        <input type="text" id="resumeVersion" placeholder="e.g. resume_v3.pdf" autocomplete="off" list="resumeSuggestions">
+                        <datalist id="resumeSuggestions"></datalist>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="statusInput">Status</label>
+                        <select id="statusInput">
+                            <option value="APPLIED">Applied</option>
+                            <option value="PHONE_SCREEN">Phone Screen</option>
+                            <option value="TECHNICAL">Technical Interview</option>
+                            <option value="ONSITE">On-site</option>
+                            <option value="OFFER">Offer</option>
+                            <option value="REJECTED">Rejected</option>
+                            <option value="GHOSTED">Ghosted</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="jobUrl">Job Posting URL</label>
+                        <input type="url" id="jobUrl" placeholder="https://..." autocomplete="off">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="notes">Notes</label>
+                    <textarea id="notes" rows="3" placeholder="Interview notes, contacts, key requirements..."></textarea>
+                </div>
+                <div class="form-actions">
+                    <button type="button" class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+                    <button type="submit" class="btn btn-primary" id="saveBtn">Save</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Toast -->
+    <div id="toast" class="toast hidden"></div>
+
+    <script src="/js/app.js"></script>
+</body>
+</html>

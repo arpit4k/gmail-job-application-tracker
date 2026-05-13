@@ -1,0 +1,20 @@
+# Build output
+target/
+
+# IDE
+.vscode/
+.idea/
+*.iml
+
+# Claude Code internals
+.claude/
+.github/java-upgrade/
+
+# Sensitive runtime data (never commit these)
+*.job-tracker/
+credentials.json
+tokens/
+
+# OS
+.DS_Store
+Thumbs.db
